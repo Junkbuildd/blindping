@@ -49,6 +49,8 @@
           </button>
         </div>
 
+        <button id="btnRanking" class="btn btn-ranking">🏆 SIRALAMA — EN İYİLER</button>
+
         <button id="btnOpenEditor" class="btn btn-editor">
           <span>🛠️ BÖLÜM EDİTÖRÜ — KENDİ HARİTANI TASARLA</span>
         </button>
@@ -102,6 +104,25 @@
         </div>
         <button id="btnLevelsPro" class="btn btn-amber-sm">İNCELE</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ONLINE LEADERBOARD MODAL -->
+  <section id="rankingModal" class="overlay">
+    <div class="modal-card modal-ranking">
+      <div class="modal-header">
+        <div>
+          <p class="modal-eyebrow">ÖNCE YILDIZ • SONRA SÜRE</p>
+          <h2>🏆 Sıralama</h2>
+        </div>
+        <button id="btnCloseRanking" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div class="ranking-controls">
+        <select id="rankingBoard" aria-label="Sıralama tablosu"></select>
+      </div>
+      <p id="rankingStatus" class="muted-small ranking-status"></p>
+      <ol id="rankingList" class="lb-list ranking-list"></ol>
+      <p id="rankingMine" class="muted-small ranking-mine"></p>
     </div>
   </section>
 
@@ -344,6 +365,6 @@
     <div id="edToast" class="ed-toast hidden">Kaydedildi!</div>
   </div>
 
-  <script type="module" src="./src/main.js?v=32"></script>
+  <script type="module" src="./src/main.js?v=33"></script>
 </body>
 </html>

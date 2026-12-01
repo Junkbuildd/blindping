@@ -1380,3 +1380,24 @@ body {
 .clear-card { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
 @media (max-height: 760px) { .lb-list { max-height: 132px; } }
 @media (max-width: 480px) { .hud-timer { font-size: 11px; white-space: nowrap; padding: 7px 8px; } }
+
+/* Ana menü sıralama */
+.btn-ranking {
+  background: rgba(251, 191, 36, 0.08);
+  border-color: rgba(251, 191, 36, 0.3);
+  color: #fbbf24;
+}
+.btn-ranking:hover { background: rgba(251, 191, 36, 0.14); }
+.modal-ranking { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.ranking-controls select {
+  width: 100%; padding: 10px 12px; border-radius: 10px; margin: 6px 0 8px;
+  background: rgba(0, 0, 0, 0.45); color: #e5e7eb; border: 1px solid var(--border);
+  font-family: var(--font-mono); font-size: 13px;
+}
+.ranking-list { max-height: none; font-family: var(--font-mono); font-size: 13px; }
+.ranking-list li { padding: 6px 6px; grid-template-columns: 28px 1fr auto 70px; }
+.ranking-status:empty, .ranking-mine:empty { display: none; }
+.ranking-mine { margin-top: 10px; }
+/* Menü kısa ekranlarda taşmasın, kaydırılabilsin */
+.menu-card { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+@media (max-height: 760px) { .menu-card .btn { padding-top: 11px; padding-bottom: 11px; } }

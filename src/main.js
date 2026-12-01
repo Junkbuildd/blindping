@@ -149,10 +149,11 @@ document.getElementById('lbNickForm')?.addEventListener('submit', (e) => {
 });
 
 function formatTime(sec) {
-  const mins = Math.floor(sec / 60);
-  const rem = sec % 60;
-  const whole = Math.floor(rem);
-  const tenths = Math.floor((rem - whole) * 10);
+  // Ondalık hatasını önlemek için önce onda birlere çevir (14.2 → 142, 00:14.1 değil 00:14.2)
+  const totalTenths = Math.floor(Math.max(0, sec) * 10 + 1e-6);
+  const mins = Math.floor(totalTenths / 600);
+  const whole = Math.floor((totalTenths % 600) / 10);
+  const tenths = totalTenths % 10;
   return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
 }
 
@@ -169,6 +170,7 @@ const touchControls = document.getElementById('touchControls');
 const btnPlay = document.getElementById('btnPlay');
 const btnPlayLabel = document.getElementById('btnPlayLabel');
 const btnLevels = document.getElementById('btnLevels');
+const rankingModal = document.getElementById('rankingModal');
 const btnDaily = document.getElementById('btnDaily');
 const btnOpenEditor = document.getElementById('btnOpenEditor');
 const dailyLockIcon = document.getElementById('dailyLockIcon');
@@ -318,14 +320,14 @@ let joystickTouchId = null;
 let forceTouchUI = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
 function showOverlay(el) {
-  [menuOverlay, levelsModal, unlockModal, clearModal].forEach((o) => {
-    if (o !== el) o.classList.remove('visible');
+  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal].forEach((o) => {
+    if (o && o !== el) o.classList.remove('visible');
   });
   if (el) el.classList.add('visible');
 }
 
 function hideAllOverlays() {
-  [menuOverlay, levelsModal, unlockModal, clearModal].forEach((o) => o.classList.remove('visible'));
+  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal].forEach((o) => o && o.classList.remove('visible'));
 }
 
 function updateTouchVisibility(inGame) {
@@ -744,6 +746,62 @@ btnLevels.addEventListener('click', () => {
 });
 
 btnCloseLevels.addEventListener('click', () => showOverlay(menuOverlay));
+
+// --- Ana menü: Sıralama ekranı ---
+const rankingBoard = document.getElementById('rankingBoard');
+const rankingList = document.getElementById('rankingList');
+const rankingStatus = document.getElementById('rankingStatus');
+const rankingMine = document.getElementById('rankingMine');
+let rankingToken = 0;
+
+function fillRankingOptions() {
+  const today = getTodayDateKey();
+  const opts = [`<option value="daily:${today}">📅 Günün labirenti (${today})</option>`];
+  CAMPAIGN_LEVELS.forEach((l) => {
+    opts.push(`<option value="lvl:${l.id}">${escapeHtml(l.code)} — ${escapeHtml(l.name)}</option>`);
+  });
+  const prev = rankingBoard.value;
+  rankingBoard.innerHTML = opts.join('');
+  if (prev && [...rankingBoard.options].some((o) => o.value === prev)) rankingBoard.value = prev;
+}
+
+async function loadRanking() {
+  const board = rankingBoard.value;
+  const token = ++rankingToken;
+  rankingStatus.textContent = 'Yükleniyor…';
+  rankingList.innerHTML = '';
+  const nick = getNickname();
+  const lvlId = board.startsWith('lvl:') ? Number(board.slice(4)) : null;
+  const myBest = board.startsWith('daily:') ? save.dailyBest[board.slice(6)] : save.bestTimes[lvlId];
+  rankingMine.textContent = myBest ? `Senin bu cihazdaki en iyi süren: ${formatTime(myBest)}${nick ? ` (${nick})` : ''}` : '';
+  try {
+    const rows = await fetchTop(board, 10);
+    if (token !== rankingToken) return;
+    rankingStatus.textContent = '';
+    if (!rows || rows.length === 0) {
+      rankingList.innerHTML = '<li class="lb-empty">Henüz skor yok — bu sektörü bitiren ilk kişi sen ol!</li>';
+      return;
+    }
+    rankingList.innerHTML = rows
+      .map((r, i) => {
+        const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1);
+        const mine = nick && r.nickname === nick;
+        return `<li class="${mine ? 'lb-me' : ''}"><span class="lb-pos">${medal}</span><span class="lb-name">${escapeHtml(r.nickname)}</span><span class="lb-stars">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</span><span class="lb-time">${formatTime(r.time_ms / 1000)}</span></li>`;
+      })
+      .join('');
+  } catch {
+    if (token === rankingToken) rankingStatus.textContent = 'Sıralamaya bağlanılamadı. İnternet bağlantını kontrol et.';
+  }
+}
+
+document.getElementById('btnRanking').addEventListener('click', () => {
+  audio.init();
+  fillRankingOptions();
+  showOverlay(rankingModal);
+  loadRanking();
+});
+rankingBoard.addEventListener('change', loadRanking);
+document.getElementById('btnCloseRanking').addEventListener('click', () => showOverlay(menuOverlay));
 btnLevelsPro.addEventListener('click', () => {
   if (save.unlockedPro) startDailyRun();
   else showOverlay(unlockModal);
