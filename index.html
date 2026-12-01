@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#030306" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>BLINDPING — Karanlıkta Yankıyla Hayatta Kal</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="gameCanvas" aria-label="BlindPing oyun alanı"></canvas>
+
+  <!-- MAIN MENU OVERLAY -->
+  <section id="menuOverlay" class="overlay visible">
+    <div class="menu-card">
+      <div class="brand-badge">
+        <span class="pulse-dot"></span>
+        <span>EKOLOKASYON GERİLİM</span>
+      </div>
+
+      <h1 class="game-title">BLIND<span>PING</span></h1>
+      <p class="tagline">
+        Önünü görmek için ses çıkar.<br />
+        Ama unutma: <strong>Karanlık dinliyor.</strong>
+      </p>
+
+      <div class="headphone-pill">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+          <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+        </svg>
+        <span>Stereo kulaklıkla oynamanız önerilir</span>
+      </div>
+
+      <div class="menu-actions">
+        <button id="btnPlay" class="btn btn-primary">
+          <span id="btnPlayLabel">OYNA — BÖLÜM 01</span>
+          <span class="btn-arrow">→</span>
+        </button>
+
+        <div class="menu-row">
+          <button id="btnLevels" class="btn btn-ghost">BÖLÜMLER (40 SEKTÖR)</button>
+          <button id="btnDaily" class="btn btn-daily">
+            <span id="dailyLockIcon">🔒</span>
+            <span>GÜNLÜK KAÇIŞ</span>
+          </button>
+        </div>
+
+        <button id="btnOpenEditor" class="btn btn-editor">
+          <span>🛠️ BÖLÜM EDİTÖRÜ — KENDİ HARİTANI TASARLA</span>
+        </button>
+      </div>
+
+      <div class="color-legend" aria-label="Renk kodları">
+        <span class="legend-item"><i class="dot dot-white"></i>Duvar</span>
+        <span class="legend-item"><i class="dot dot-water"></i>Su (Gürültü)</span>
+        <span class="legend-item"><i class="dot dot-moss"></i>Yosun (Sessiz)</span>
+        <span class="legend-item"><i class="dot dot-amber"></i>Düğme / Kapı</span>
+        <span class="legend-item"><i class="dot dot-violet"></i>Taş / Kapsül</span>
+        <span class="legend-item"><i class="dot dot-stalker"></i>Stalker</span>
+        <span class="legend-item"><i class="dot dot-red"></i>Avcı / Tuzak</span>
+        <span class="legend-item"><i class="dot dot-emerald"></i>Çıkış</span>
+      </div>
+
+      <div class="sound-picker" aria-label="Adım sesi seçimi">
+        <div class="sound-picker-head">
+          <span>🎵 ADIM SESİ STİLİ (Tıkla &amp; Dinle)</span>
+          <strong id="soundStyleLabel">A • Radar Mikro-Tık</strong>
+        </div>
+        <div id="soundPickerRow" class="sound-picker-row"></div>
+      </div>
+
+      <div class="menu-footer">
+        <button id="btnUnlockBanner" class="pro-pill">
+          <span id="proStatusText">Tam Sürüm • $2.99 Tek Seferlik (Abonelik Yok)</span>
+        </button>
+        <p class="menu-tip">İpucu: Karanlığa tıklayarak yankı dalgalarını test et. <span style="opacity:.55">• v3.0 (Sinematik)</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEVEL SELECT MODAL -->
+  <section id="levelsModal" class="overlay">
+    <div class="modal-card modal-levels">
+      <div class="modal-header">
+        <div>
+          <p class="modal-eyebrow">5 BÖLÜM • 40 EL YAPIMI SEKTÖR</p>
+          <h2>Sektör Seçimi</h2>
+        </div>
+        <button id="btnCloseLevels" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div id="chapterTabs" class="chapter-tabs"></div>
+      <div id="levelsGrid" class="levels-container"></div>
+      <div class="modal-divider"></div>
+      <div class="pro-teaser-row">
+        <div>
+          <strong id="levelsProTitle">Bölüm 3–5 (SEC-13 → SEC-40) + Günlük Kaçış</strong>
+          <p id="levelsProSub" class="muted-small">Tek seferlik $2.99 ile tüm 40 sektör sonsuza dek açılır.</p>
+        </div>
+        <button id="btnLevelsPro" class="btn btn-amber-sm">İNCELE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- APP STORE $2.99 ONE-TIME UNLOCK MODAL -->
+  <section id="unlockModal" class="overlay">
+    <div class="modal-card unlock-card">
+      <div class="modal-header">
+        <div>
+          <p class="modal-eyebrow amber-text">BLINDPING TAM SÜRÜM</p>
+          <h2>Tek Ödeme. Sonsuza Dek.</h2>
+        </div>
+        <button id="btnCloseUnlock" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+
+      <p class="unlock-sub">
+        Abonelik yok. Reklam yok. Enerji barı yok. Sadece karanlık ve sen.
+      </p>
+
+      <ul class="feature-list">
+        <li><span class="check">✓</span><span><strong>40 El Yapımı Sektör (5 Bölüm):</strong> Mahzen, Yankısız ve Uçurum bölümlerindeki 28 yeni stratejik harita anında açılır.</span></li>
+        <li><span class="check">✓</span><span><strong>Günlük Kaçış Modu:</strong> Her gün dünyadaki herkesle aynı prosedürel labirentte süre yarışı.</span></li>
+        <li><span class="check">✓</span><span><strong>Dahili Bölüm Editörü:</strong> Kendi haritalarını tasarla, kaydet, test et ve paylaş.</span></li>
+        <li><span class="check">✓</span><span><strong>%100 Çevrimdışı:</strong> Uçakta, metroda, her yerde sıfır reklamla oyna.</span></li>
+      </ul>
+
+      <div class="price-box">
+        <div>
+          <span class="price-tag">$2.99</span>
+          <span class="price-note">tek seferlik App Store satın alımı</span>
+        </div>
+        <span class="no-sub-badge">ABONELİK YOK</span>
+      </div>
+
+      <button id="btnConfirmUnlock" class="btn btn-primary btn-unlock-cta">
+        <span id="unlockCtaText">PROTOTİP ÖNİZLEME: ÜCRETSİZ AÇ & GÜNLÜK KAÇIŞI DENE →</span>
+      </button>
+      <p class="proto-disclaimer">Bu prototip sürümünde satın alma akışını test etmek için kilit anında ücretsiz açılır.</p>
+    </div>
+  </section>
+
+  <!-- IN-GAME HUD -->
+  <header id="gameHud" class="hud hidden">
+    <div class="hud-left">
+      <button id="btnBackMenu" class="hud-btn" title="Ana Menü (ESC)">☰</button>
+      <button id="btnReturnEditor" class="hud-btn hud-btn-editor hidden" title="Editöre Dön (ESC)">← EDİTÖR</button>
+      <div class="hud-level-info">
+        <span id="hudCode" class="hud-code">SEC-01</span>
+        <span id="hudName" class="hud-name">UYANIŞ</span>
+      </div>
+      <span id="hudTimer" class="hud-timer">00:00.0</span>
+    </div>
+
+    <div class="hud-right">
+      <div id="hudMoss" class="hud-pill hud-moss hidden" title="Sessiz Yosun Üzerindesin">
+        <i class="dot dot-moss"></i>
+        <span>SESSİZ</span>
+      </div>
+      <div id="hudSwitches" class="hud-pill hidden" title="Açılan Düğmeler">
+        <i class="dot dot-amber"></i>
+        <span id="hudSwitchText">0/1</span>
+      </div>
+      <div id="hudLures" class="hud-pill hidden" title="Zamanlı Yankı Kapsülü (G)">
+        <i class="dot dot-lure"></i>
+        <span id="hudLureCount">2</span>
+      </div>
+      <div class="hud-pill" title="Kalan Taş Yemi (F / Sol Tık)">
+        <i class="dot dot-violet"></i>
+        <span id="hudPebbles">3</span>
+      </div>
+      <div id="hudHeart" class="hud-pill hud-heart" title="Nabız (Avcı Yakınlığı)">
+        <span class="heart-icon">♥</span>
+        <span id="hudBpm">64</span>
+      </div>
+      <button id="btnSoundStyle" class="hud-btn hud-btn-sound" title="Adım Sesi Stilini Değiştir (A–F)">🎵 A</button>
+      <button id="btnRestart" class="hud-btn" title="Yeniden Başlat (R)">↻</button>
+      <button id="btnMute" class="hud-btn" title="Sesi Aç/Kapat (M)">🔊</button>
+      <button id="btnToggleTouch" class="hud-btn" title="Dokunmatik Tuşları Göster/Gizle">📱</button>
+    </div>
+  </header>
+
+  <!-- DRAMATIC LEVEL INTRO BANNER -->
+  <div id="levelBanner" class="level-banner hidden">
+    <span id="bannerCode" class="banner-code">SEC-01</span>
+    <h2 id="bannerTitle" class="banner-title">UYANIŞ</h2>
+    <p id="bannerSub" class="banner-sub"></p>
+  </div>
+
+  <!-- DEATH FLASH TEXT -->
+  <div id="deathBanner" class="death-banner hidden">
+    <span id="deathReason">DUYULDU</span>
+  </div>
+
+  <!-- LEVEL CLEAR MODAL -->
+  <section id="clearModal" class="overlay">
+    <div class="modal-card clear-card">
+      <p id="clearEyebrow" class="modal-eyebrow emerald-text">SEKTÖR TAMAMLANDI</p>
+      <h2 id="clearTitle">KAÇIŞ BAŞARILI</h2>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">SÜRE</span>
+          <strong id="statTime">00:14.2</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">YANKI</span>
+          <strong id="statPings">4</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">ÖLÜM</span>
+          <strong id="statDeaths">0</strong>
+        </div>
+      </div>
+
+      <div id="clearRank" class="rank-badge">DERECE: GÖLGE</div>
+      <ul id="clearGoals" class="clear-goals"></ul>
+      <div id="lbPanel" class="lb-panel hidden">
+        <div class="lb-head"><span id="lbTitle">SIRALAMA</span><span id="lbStatus" class="lb-status"></span></div>
+        <form id="lbNickForm" class="lb-nick hidden" autocomplete="off">
+          <input id="lbNickInput" maxlength="16" placeholder="Takma adın (2–16 harf)" aria-label="Takma ad" />
+          <button type="submit" class="btn btn-ghost">GÖNDER</button>
+        </form>
+        <ol id="lbList" class="lb-list"></ol>
+      </div>
+      <p id="dailyBestNote" class="muted-small hidden"></p>
+
+      <div class="clear-actions">
+        <button id="btnNextLevel" class="btn btn-primary">SONRAKİ BÖLÜM →</button>
+        <div class="menu-row">
+          <button id="btnReplayLevel" class="btn btn-ghost">TEKRAR OYNA</button>
+          <button id="btnClearMenu" class="btn btn-ghost">ANA MENÜ</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DESKTOP CONTROLS BAR -->
+  <footer id="desktopHints" class="desktop-hints hidden">
+    <span><kbd>WASD</kbd> Yürü</span>
+    <span><kbd>SHIFT</kbd> Sessiz</span>
+    <span><kbd>SPACE</kbd> Yankı</span>
+    <span><kbd>E</kbd> / <kbd>Sağ Tık</kbd> Yönlü</span>
+    <span><kbd>F</kbd> / <kbd>Sol Tık</kbd> Taş</span>
+    <span><kbd>G</kbd> Kapsül</span>
+    <span><kbd>C</kbd> Nefes</span>
+  </footer>
+
+  <!-- MOBILE / TOUCH ACTION PAD -->
+  <div id="touchControls" class="touch-controls hidden">
+    <div class="touch-pad-right">
+      <div class="touch-secondary-row">
+        <button id="touchLure" class="touch-btn touch-sm touch-lure hidden" type="button">
+          <span>KAPSÜL</span>
+          <small id="touchLureCount">2</small>
+        </button>
+        <button id="touchDirPing" class="touch-btn touch-sm" type="button">
+          <span>YÖNLÜ</span>
+        </button>
+        <button id="touchPebble" class="touch-btn touch-sm touch-violet" type="button">
+          <span>TAŞ</span>
+          <small id="touchPebbleCount">3</small>
+        </button>
+      </div>
+      <div class="touch-primary-row">
+        <button id="touchBreath" class="touch-btn touch-md touch-water" type="button">
+          <span>NEFES</span>
+        </button>
+        <button id="touchPing" class="touch-btn touch-lg" type="button">
+          <span>PING</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VISUAL LEVEL EDITOR UI -->
+  <div id="editorUi" class="editor-ui hidden">
+    <header class="editor-topbar">
+      <div class="ed-top-left">
+        <button id="edBtnBack" class="hud-btn" title="Ana Menü">←</button>
+        <input id="edNameInput" class="ed-name-input" type="text" maxlength="26" value="YENİ SEKTÖR" aria-label="Bölüm Adı" />
+        <span id="edValidation" class="ed-valid ok">✓ Geçilebilir</span>
+      </div>
+      <div class="ed-top-right">
+        <button id="edBtnUndo" class="ed-act-btn" title="Geri Al (Ctrl+Z)">↶ Geri Al</button>
+        <button id="edBtnClear" class="ed-act-btn" title="İçeriği Temizle">Temizle</button>
+        <button id="edBtnExport" class="ed-act-btn" title="levels.js uyumlu JSON Kopyala">📋 Kopyala</button>
+        <button id="edBtnSave" class="ed-act-btn ed-save-btn" title="Özel Sektörlerime Kaydet">💾 Kaydet</button>
+        <button id="edBtnTest" class="ed-act-btn ed-test-btn" title="Haritayı Karanlıkta Hemen Oyna">▶ TEST ET</button>
+      </div>
+    </header>
+
+    <aside class="editor-sidebar">
+      <div class="ed-section-label">ARAÇLAR (SÜRÜKLE / TIKLA)</div>
+      <div class="ed-tools-grid" id="edToolsGrid">
+        <button class="ed-tool active" data-tool="wall"><i class="dot dot-white"></i>Duvar</button>
+        <button class="ed-tool" data-tool="water"><i class="dot dot-water"></i>Su</button>
+        <button class="ed-tool" data-tool="moss"><i class="dot dot-moss"></i>Yosun</button>
+        <button class="ed-tool" data-tool="hazard"><i class="dot dot-red"></i>Tuzak</button>
+        <button class="ed-tool" data-tool="door"><i class="dot dot-amber"></i>Kapı</button>
+        <button class="ed-tool" data-tool="switch"><i class="dot dot-amber"></i>Düğme</button>
+        <button class="ed-tool" data-tool="hunter"><i class="dot dot-red"></i>Avcı</button>
+        <button class="ed-tool" data-tool="stalker"><i class="dot dot-stalker"></i>Stalker</button>
+        <button class="ed-tool" data-tool="spawn"><i class="dot dot-white"></i>Başla</button>
+        <button class="ed-tool" data-tool="exit"><i class="dot dot-emerald"></i>Çıkış</button>
+        <button class="ed-tool ed-tool-wide" data-tool="erase">🗑️ Silgi (veya Sağ Tık)</button>
+      </div>
+
+      <div class="ed-divider"></div>
+
+      <div class="ed-section-label">HARİTA AYARLARI</div>
+      <div class="ed-prop-row">
+        <label for="edSizeSelect">Boyut</label>
+        <select id="edSizeSelect" class="ed-select">
+          <option value="960x640">Küçük</option>
+          <option value="1160x760" selected>Orta</option>
+          <option value="1340x840">Büyük</option>
+        </select>
+      </div>
+      <div class="ed-prop-row">
+        <label for="edPebblesInput">Taş Yemi</label>
+        <input id="edPebblesInput" class="ed-num" type="number" min="0" max="10" value="4" />
+      </div>
+      <div class="ed-prop-row">
+        <label for="edLuresInput">Kapsül (G)</label>
+        <input id="edLuresInput" class="ed-num" type="number" min="0" max="5" value="1" />
+      </div>
+
+      <div class="ed-divider"></div>
+
+      <div class="ed-section-label">YÜKLE / REMİXLE</div>
+      <select id="edLoadSelect" class="ed-select ed-select-full" aria-label="Harita Yükle">
+        <option value="">— Yeni Boş Harita —</option>
+      </select>
+      <button id="edBtnNew" class="ed-act-btn ed-full-btn">+ Yeni Boş Sektör</button>
+    </aside>
+
+    <div id="edTipBar" class="editor-tipbar">
+      Sürükleyerek duvar çiz • Sağ tık ile herhangi bir öğeyi sil • Ctrl+Z geri al
+    </div>
+
+    <div id="edToast" class="ed-toast hidden">Kaydedildi!</div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=32"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "BlindPing",
+  "short_name": "BlindPing",
+  "description": "Karanlıkta yankıyla hayatta kal. Minimalist ses dalgası gerilim oyunu.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#030305",
+  "theme_color": "#030305"
+}

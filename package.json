@@ -1,0 +1,10 @@
+{
+  "name": "blindping",
+  "version": "0.1.0",
+  "description": "BlindPing — Tactile echolocation stealth horror game prototype (App Store / Capacitor ready)",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  }
+}
