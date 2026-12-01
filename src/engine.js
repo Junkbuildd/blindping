@@ -312,6 +312,7 @@ export class BlindPingEngine {
     this.touchMove.dy = 0;
 
     this.levelTime = 0;
+    this.timerStarted = false; // süre, oyuncunun ilk eyleminde başlar
     this.deathTimer = 0;
     this.clearTimer = 0;
     this.exitBeaconTimer = 1.6;
@@ -370,9 +371,15 @@ export class BlindPingEngine {
 
   // --- Player Actions ---
 
+  /** Oyuncunun ilk eylemi (hareket, yankı, taş, kapsül, nefes) süreyi başlatır. */
+  _markPlayerAction() {
+    if (!this.timerStarted && this.mode === 'playing') this.timerStarted = true;
+  }
+
   triggerSonarClap() {
     if (this.mode !== 'playing' || !this.player) return;
     if (this.player.pingCooldown > 0) return;
+    this._markPlayerAction();
 
     this.audio.init();
     const probe = this._probeWallReflections(
@@ -410,6 +417,7 @@ export class BlindPingEngine {
   triggerDirectionalSonar(angleOverride = null) {
     if (this.mode !== 'playing' || !this.player) return;
     if (this.player.dirPingCooldown > 0) return;
+    this._markPlayerAction();
 
     const angle = angleOverride !== null ? angleOverride : this.aimAngle;
     this.audio.init();
@@ -441,6 +449,7 @@ export class BlindPingEngine {
   throwPebble(targetWorldX = null, targetWorldY = null) {
     if (this.mode !== 'playing' || !this.player) return;
     if (this.player.pebblesLeft <= 0 || this.player.pebbleCooldown > 0) return;
+    this._markPlayerAction();
 
     this.audio.init();
     this.audio.playPebbleThrow();
@@ -478,6 +487,7 @@ export class BlindPingEngine {
   throwLure(targetWorldX = null, targetWorldY = null) {
     if (this.mode !== 'playing' || !this.player) return;
     if (this.player.luresLeft <= 0 || this.player.lureCooldown > 0) return;
+    this._markPlayerAction();
 
     this.audio.init();
     this.audio.playPebbleThrow();
@@ -625,8 +635,8 @@ export class BlindPingEngine {
       return;
     }
 
-    // Active gameplay
-    this.levelTime += dt;
+    // Active gameplay — süre ancak oyuncu ilk hareketini/eylemini yaptığında akmaya başlar
+    if (this.timerStarted) this.levelTime += dt;
     this._updatePlayer(dt);
     this._updatePebbles(dt);
     this._updateActiveLures(dt);
@@ -690,6 +700,7 @@ export class BlindPingEngine {
     }
 
     const inputMag = Math.hypot(ix, iy);
+    if (inputMag > 0.05) this._markPlayerAction();
     if (inputMag > 1) {
       ix /= inputMag;
       iy /= inputMag;
@@ -710,6 +721,7 @@ export class BlindPingEngine {
       p.breath = clamp(p.breath + dt * 0.28, 0, 1);
       if (p.breathLockTimer <= 0) p.breathLocked = false;
     } else if (wantsBreath && p.breath > 0) {
+      this._markPlayerAction();
       p.holdingBreath = true;
       p.breathHeldSec += dt;
       this.audio.setBreathHold(true);
@@ -1870,6 +1882,7 @@ export class BlindPingEngine {
     if (this.callbacks.onHudUpdate && this.player && this.level) {
       this.callbacks.onHudUpdate({
         time: this.levelTime,
+        timerStarted: this.timerStarted,
         bpm: this.bpm,
         danger: this.dangerLevel,
         pebbles: this.player.pebblesLeft,

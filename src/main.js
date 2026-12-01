@@ -581,6 +581,8 @@ const engine = new BlindPingEngine(canvas, audio, {
   onHudUpdate(state) {
     hudTimer.textContent = `${formatTime(state.time)} / ${formatPar(currentParTime)}`;
     hudTimer.classList.toggle('over-par', state.time > currentParTime);
+    hudTimer.classList.toggle('waiting', !state.timerStarted);
+    hudTimer.title = state.timerStarted ? '' : 'Süre ilk hareketinle başlar';
     hudPebbles.textContent = String(state.pebbles);
     touchPebbleCount.textContent = String(state.pebbles);
     hudBpm.textContent = String(state.bpm);

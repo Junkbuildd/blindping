@@ -1505,3 +1505,7 @@ body {
   60% { transform: translateX(-3px); }
   80% { transform: translateX(3px); }
 }
+
+/* Süre ilk eylemi bekliyor */
+.hud-timer.waiting { opacity: 0.55; animation: timerWait 1.6s ease-in-out infinite; }
+@keyframes timerWait { 50% { opacity: 0.3; } }
