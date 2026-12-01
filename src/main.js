@@ -370,9 +370,22 @@ function refreshMenuUI() {
   }
 }
 
-function isLevelUnlocked(lvl) {
+/** Tam sürüm kilidi: Bölüm 1–2 ücretsiz, 3–5 tam sürümle açılır. */
+function isLevelPaidFor(lvl) {
   const ch = lvl.chapter || 1;
   return ch <= 2 || save.unlockedPro;
+}
+
+/** Sıra kilidi: bir sektör, ancak bir öncekini bitirdiysen açılır (bitirdiklerin hep açık kalır). */
+function isLevelReached(lvl) {
+  const idx = CAMPAIGN_LEVELS.findIndex((l) => l.id === lvl.id);
+  if (idx <= 0) return true;
+  if (save.completed[lvl.id]) return true;
+  return Boolean(save.completed[CAMPAIGN_LEVELS[idx - 1].id]);
+}
+
+function isLevelUnlocked(lvl) {
+  return isLevelPaidFor(lvl) && isLevelReached(lvl);
 }
 
 function renderLevelsGrid() {
@@ -498,21 +511,38 @@ function renderLevelsGrid() {
     const idx = CAMPAIGN_LEVELS.findIndex((item) => item.id === lvl.id);
     const done = Boolean(save.completed[lvl.id]);
     const best = save.bestTimes[lvl.id];
-    const unlocked = isLevelUnlocked(lvl);
+    const paid = isLevelPaidFor(lvl);
+    const reached = isLevelReached(lvl);
+    const unlocked = paid && reached;
+    const prevLvl = idx > 0 ? CAMPAIGN_LEVELS[idx - 1] : null;
     const btn = document.createElement('button');
     btn.className = `level-tile ${done ? 'completed' : ''} ${!unlocked ? 'locked' : ''}`;
+    const badge = !paid
+      ? '🔒 TAM SÜRÜM'
+      : !reached
+        ? '🔒 KİLİTLİ'
+        : done
+          ? '✓ GEÇİLDİ'
+          : `${(lvl.hunters || []).length}A • ${(lvl.stalkers || []).length}S`;
     btn.innerHTML = `
       <div class="level-tile-top">
         <span>${lvl.code}</span>
-        <span>${!unlocked ? '🔒 TAM SÜRÜM' : done ? '✓ GEÇİLDİ' : `${(lvl.hunters || []).length}A • ${(lvl.stalkers || []).length}S`}</span>
+        <span>${badge}</span>
       </div>
       <div class="level-tile-name">${lvl.name}</div>
       ${best ? `<div class="level-tile-best">En iyi: ${formatTime(best)}</div>` : ''}
+      ${paid && !reached && prevLvl ? `<div class="level-tile-lockhint">Önce ${prevLvl.code} bitmeli</div>` : ''}
     `;
     btn.addEventListener('click', () => {
       audio.init();
-      if (!unlocked) {
+      if (!paid) {
         showOverlay(unlockModal);
+        return;
+      }
+      if (!reached) {
+        btn.classList.remove('shake');
+        void btn.offsetWidth;
+        btn.classList.add('shake');
         return;
       }
       startCampaignLevel(idx);
@@ -736,6 +766,11 @@ function goToMenu() {
 
 btnPlay.addEventListener('click', () => {
   audio.init();
+  const lvl = CAMPAIGN_LEVELS[menuContinueIndex];
+  if (lvl && !isLevelPaidFor(lvl)) {
+    showOverlay(unlockModal);
+    return;
+  }
   startCampaignLevel(menuContinueIndex);
 });
 
@@ -952,7 +987,8 @@ btnNextLevel.addEventListener('click', () => {
   } else if (currentLevelIndex < CAMPAIGN_LEVELS.length - 1) {
     const nextLvl = CAMPAIGN_LEVELS[currentLevelIndex + 1];
     if (isLevelUnlocked(nextLvl)) startCampaignLevel(currentLevelIndex + 1);
-    else showOverlay(unlockModal);
+    else if (!isLevelPaidFor(nextLvl)) showOverlay(unlockModal);
+    else goToMenu();
   } else if (save.unlockedPro) {
     startDailyRun();
   } else {

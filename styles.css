@@ -1494,3 +1494,14 @@ body {
 /* Menü kısa ekranlarda taşmasın, kaydırılabilsin */
 .menu-card { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
 @media (max-height: 760px) { .menu-card .btn { padding-top: 11px; padding-bottom: 11px; } }
+
+/* Sıra kilidi */
+.level-tile-lockhint { margin-top: 4px; font-size: 11px; color: #fbbf24; opacity: 0.85; }
+.level-tile.shake { animation: tileShake 0.36s ease; }
+@keyframes tileShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
