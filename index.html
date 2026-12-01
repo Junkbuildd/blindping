@@ -49,7 +49,10 @@
           </button>
         </div>
 
-        <button id="btnRanking" class="btn btn-ranking">🏆 SIRALAMA — EN İYİLER</button>
+        <div class="menu-row">
+          <button id="btnRanking" class="btn btn-ranking">🏆 SIRALAMA</button>
+          <button id="btnCommunity" class="btn btn-community">🌍 TOPLULUK</button>
+        </div>
 
         <button id="btnOpenEditor" class="btn btn-editor">
           <span>🛠️ BÖLÜM EDİTÖRÜ — KENDİ HARİTANI TASARLA</span>
@@ -104,6 +107,59 @@
         </div>
         <button id="btnLevelsPro" class="btn btn-amber-sm">İNCELE</button>
       </div>
+    </div>
+  </section>
+
+  <!-- COMMUNITY MAPS MODAL -->
+  <section id="communityModal" class="overlay">
+    <div class="modal-card modal-community">
+      <div class="rk-header">
+        <div>
+          <h2 class="rk-title">🌍 Topluluk Haritaları</h2>
+          <p class="rk-sub">Oyuncuların tasarladığı sektörler • Editörden sen de paylaş</p>
+        </div>
+        <button id="btnCloseCommunity" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div class="rk-tabs cm-tabs" role="tablist">
+        <button class="rk-tab active" data-cm="new">🆕 Yeni</button>
+        <button class="rk-tab" data-cm="liked">👍 Beğenilen</button>
+        <button class="rk-tab" data-cm="played">▶ Oynanan</button>
+        <button class="rk-tab" data-cm="mine">👤 Benim</button>
+      </div>
+      <div id="cmGrid" class="cm-grid"></div>
+      <div id="cmEmpty" class="rk-empty hidden">
+        <div class="rk-empty-icon">🗺️</div>
+        <strong id="cmEmptyTitle">Henüz harita yok</strong>
+        <span id="cmEmptySub">Bölüm Editörü'nde bir harita yap, bitir ve PAYLAŞ'a bas.</span>
+      </div>
+      <p id="cmStatus" class="rk-status"></p>
+      <button id="cmMore" class="btn btn-ghost cm-more hidden">DAHA FAZLA YÜKLE</button>
+    </div>
+  </section>
+
+  <!-- SHARE MAP MODAL (EDITOR) -->
+  <section id="shareModal" class="overlay">
+    <div class="modal-card modal-share">
+      <div class="rk-header">
+        <div>
+          <h2 class="rk-title">🌍 Haritanı Paylaş</h2>
+          <p class="rk-sub">Herkes oynayabilir, beğenebilir ve sıralamaya girebilir</p>
+        </div>
+        <button id="btnCloseShare" class="icon-btn" aria-label="Kapat">✕</button>
+      </div>
+      <canvas id="shareThumb" class="share-thumb" width="400" height="250"></canvas>
+      <p id="shareVerified" class="share-verified"></p>
+      <form id="shareForm" class="share-form" autocomplete="off">
+        <label>Harita adı
+          <input id="shareTitle" maxlength="26" placeholder="ör. KARANLIK KORİDOR" />
+        </label>
+        <label>Tasarlayan (takma adın)
+          <input id="shareAuthor" maxlength="16" placeholder="2–16 harf" />
+        </label>
+        <button id="shareSubmit" type="submit" class="btn btn-primary">YAYINLA</button>
+      </form>
+      <p id="shareStatus" class="share-status"></p>
+      <p class="muted-small share-rules">Günde en fazla 5 harita • Uygunsuz ad ve içerik engellenir • 3 farklı oyuncu bildirirse harita gizlenir</p>
     </div>
   </section>
 
@@ -258,6 +314,13 @@
 
       <div id="clearRank" class="rank-badge">DERECE: GÖLGE</div>
       <ul id="clearGoals" class="clear-goals"></ul>
+      <div id="cmActions" class="cm-actions hidden">
+        <span id="cmAuthor" class="cm-author"></span>
+        <div class="cm-action-btns">
+          <button id="cmLikeBtn" class="cm-like-btn" type="button">👍 <span id="cmLikeCount">0</span></button>
+          <button id="cmReportBtn" class="cm-report-btn" type="button" title="Uygunsuz içerik bildir">⚑ Bildir</button>
+        </div>
+      </div>
       <div id="lbPanel" class="lb-panel hidden">
         <div class="lb-head"><span id="lbTitle">SIRALAMA</span><span id="lbStatus" class="lb-status"></span></div>
         <form id="lbNickForm" class="lb-nick hidden" autocomplete="off">
@@ -330,6 +393,7 @@
         <button id="edBtnExport" class="ed-act-btn" title="levels.js uyumlu JSON Kopyala">📋 Kopyala</button>
         <button id="edBtnSave" class="ed-act-btn ed-save-btn" title="Özel Sektörlerime Kaydet">💾 Kaydet</button>
         <button id="edBtnTest" class="ed-act-btn ed-test-btn" title="Haritayı Karanlıkta Hemen Oyna">▶ TEST ET</button>
+        <button id="edBtnShare" class="ed-act-btn ed-share-btn" title="Önce TEST ET ve haritayı bitir">🌍 PAYLAŞ</button>
       </div>
     </header>
 
@@ -385,6 +449,6 @@
     <div id="edToast" class="ed-toast hidden">Kaydedildi!</div>
   </div>
 
-  <script type="module" src="./src/main.js?v=36"></script>
+  <script type="module" src="./src/main.js?v=37"></script>
 </body>
 </html>

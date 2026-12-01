@@ -86,6 +86,9 @@ export function cloneLevelForEditor(src) {
       patrol: (ht.patrol || [{ x: ht.x, y: ht.y }]).map((p) => ({ x: p.x, y: p.y })),
     })),
     stalkers: (src.stalkers || []).map((st) => ({ x: st.x, y: st.y, speed: st.speed || 185 })),
+    // Topluluk paylaşımı: "kendin bitir" doğrulaması ve yayın kimliği korunur
+    ...(src.isCustom && src.verified ? { verified: { ...src.verified } } : {}),
+    ...(src.isCustom && src.publishedId ? { publishedId: src.publishedId } : {}),
   };
 }
 

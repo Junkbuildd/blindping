@@ -8,7 +8,24 @@ import { CAMPAIGN_LEVELS, CHAPTER_META } from './levels.js';
 import { generateDailyLevel, getTodayDateKey } from './daily.js';
 import { LevelEditor, createBlankEditorLevel, buildPlayableLevel } from './editor.js';
 import { getParTime } from './par.js';
-import { boardKeyFor, fetchTop, submitScore, getNickname, setNickname } from './leaderboard.js';
+import {
+  boardKeyFor,
+  fetchTop,
+  submitScore,
+  getNickname,
+  setNickname,
+  listMaps,
+  getMap,
+  publishMap,
+  myMaps,
+  deleteMyMap,
+  registerPlay,
+  toggleLike,
+  reportMap,
+  mapStatus,
+  mapFingerprint,
+  mapDataForUpload,
+} from './leaderboard.js';
 
 const STORAGE_KEY = 'blindping_save_v1';
 
@@ -129,7 +146,11 @@ function showLeaderboard(board, result) {
     return;
   }
   panel.classList.remove('hidden');
-  document.getElementById('lbTitle').textContent = board.startsWith('daily:') ? 'GÜNÜN SIRALAMASI' : 'BÖLÜM SIRALAMASI';
+  document.getElementById('lbTitle').textContent = board.startsWith('daily:')
+    ? 'GÜNÜN SIRALAMASI'
+    : board.startsWith('map:')
+      ? 'HARİTA SIRALAMASI'
+      : 'BÖLÜM SIRALAMASI';
   runLeaderboard(board, result, lbToken);
 }
 
@@ -171,6 +192,8 @@ const btnPlay = document.getElementById('btnPlay');
 const btnPlayLabel = document.getElementById('btnPlayLabel');
 const btnLevels = document.getElementById('btnLevels');
 const rankingModal = document.getElementById('rankingModal');
+const communityModal = document.getElementById('communityModal');
+const shareModal = document.getElementById('shareModal');
 const btnDaily = document.getElementById('btnDaily');
 const btnOpenEditor = document.getElementById('btnOpenEditor');
 const dailyLockIcon = document.getElementById('dailyLockIcon');
@@ -320,14 +343,14 @@ let joystickTouchId = null;
 let forceTouchUI = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
 function showOverlay(el) {
-  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal].forEach((o) => {
+  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal, communityModal, shareModal].forEach((o) => {
     if (o && o !== el) o.classList.remove('visible');
   });
   if (el) el.classList.add('visible');
 }
 
 function hideAllOverlays() {
-  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal].forEach((o) => o && o.classList.remove('visible'));
+  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal, communityModal, shareModal].forEach((o) => o && o.classList.remove('visible'));
 }
 
 function updateTouchVisibility(inGame) {
@@ -637,11 +660,22 @@ const engine = new BlindPingEngine(canvas, audio, {
     renderClearGoals(goals, parTime);
     showLeaderboard(testingFromEditor ? null : boardKeyFor(level), { time, deaths, pings, parTime });
 
+    document.getElementById('cmActions').classList.add('hidden');
     if (testingFromEditor) {
+      // "Kendin bitir" doğrulaması: bu haritayı (şimdiki haliyle) paylaşmaya izin ver
+      if (editor.level) {
+        editor.level.verified = { fp: mapFingerprint(editor.level), ms: Math.round(time * 1000) };
+      }
       clearEyebrow.textContent = `EDİTÖR TESTİ • ${level.name}`;
       clearTitle.textContent = 'HARİTA TESTİ BAŞARILI!';
       dailyBestNote.classList.add('hidden');
       btnNextLevel.textContent = '← EDİTÖRE DÖN';
+    } else if (level.communityId) {
+      clearEyebrow.textContent = `TOPLULUK • ${level.name}`;
+      clearTitle.textContent = 'KAÇIŞ BAŞARILI';
+      dailyBestNote.classList.add('hidden');
+      btnNextLevel.textContent = '🌍 TOPLULUĞA DÖN';
+      showCommunityActions(level);
     } else if (level.isCustom) {
       save.completed[level.id] = true;
       writeSave(save);
@@ -982,6 +1016,9 @@ btnNextLevel.addEventListener('click', () => {
   audio.init();
   if (testingFromEditor) {
     returnToEditor();
+  } else if (playingCustomLevel && playingCustomLevel.communityId) {
+    goToMenu();
+    openCommunity();
   } else if (playingCustomLevel) {
     startCustomLevel(playingCustomLevel, false);
   } else if (playingDaily) {
@@ -1082,6 +1119,7 @@ const editor = new LevelEditor(canvas, {
   },
   onLevelMutated(lvl) {
     syncEditorInputs(lvl);
+    refreshShareState();
   },
 });
 
@@ -1099,6 +1137,7 @@ function openEditor(levelToLoad = null) {
   editor.open(levelToLoad);
   syncEditorInputs(editor.level);
   refreshEditorLoadDropdown();
+  refreshShareState();
 }
 
 function returnToEditor() {
@@ -1115,6 +1154,7 @@ function returnToEditor() {
   editorUi.classList.remove('hidden');
   editor.open(null); // Keep current in-progress map!
   syncEditorInputs(editor.level);
+  refreshShareState();
 }
 
 btnOpenEditor.addEventListener('click', () => openEditor(null));
@@ -1155,6 +1195,7 @@ edBtnClear.addEventListener('click', () => {
 edBtnNew.addEventListener('click', () => {
   editor.open(createBlankEditorLevel());
   syncEditorInputs(editor.level);
+  refreshShareState();
   edLoadSelect.value = '';
   showEditorToast('Yeni boş sektör oluşturuldu.');
 });
@@ -1167,10 +1208,12 @@ edLoadSelect.addEventListener('change', () => {
   if (kind === 'custom' && save.customLevels[idx]) {
     editor.open(save.customLevels[idx]);
     syncEditorInputs(editor.level);
+    refreshShareState();
     showEditorToast(`Yüklendi: ${editor.level.name}`);
   } else if (kind === 'official' && CAMPAIGN_LEVELS[idx]) {
     editor.open(CAMPAIGN_LEVELS[idx]);
     syncEditorInputs(editor.level);
+    refreshShareState();
     showEditorToast(`Remix için yüklendi: ${CAMPAIGN_LEVELS[idx].code}`);
   }
 });
@@ -1213,11 +1256,416 @@ edBtnTest.addEventListener('click', () => {
   startCustomLevel(playable, true);
 });
 
+// ================= TOPLULUK HARİTALARI =================
+
+const edBtnShare = document.getElementById('edBtnShare');
+
+function isEditorVerified() {
+  const lvl = editor.level;
+  return Boolean(lvl && lvl.verified && lvl.verified.fp === mapFingerprint(lvl));
+}
+
+function refreshShareState() {
+  if (!edBtnShare) return;
+  const ok = isEditorVerified();
+  edBtnShare.classList.toggle('ready', ok);
+  edBtnShare.title = ok ? 'Haritayı toplulukla paylaş' : 'Paylaşmak için önce ▶ TEST ET ile haritayı kendin bitir';
+}
+
+/** Küçük harita önizlemesi çizer (editör verisi: iç duvarlar + dış çerçeve). */
+function drawMapThumb(cv, d) {
+  const ctx = cv.getContext('2d');
+  const W = cv.width;
+  const H = cv.height;
+  ctx.fillStyle = '#05060a';
+  ctx.fillRect(0, 0, W, H);
+  if (!d || !d.width) return;
+  const sc = Math.min(W / d.width, H / d.height);
+  const ox = (W - d.width * sc) / 2;
+  const oy = (H - d.height * sc) / 2;
+  const R = (r, col) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(ox + r.x * sc, oy + r.y * sc, Math.max(1, r.w * sc), Math.max(1, r.h * sc));
+  };
+  (d.water || []).forEach((r) => R(r, 'rgba(56,140,220,0.55)'));
+  (d.moss || []).forEach((r) => R(r, 'rgba(45,180,140,0.5)'));
+  (d.walls || []).forEach((r) => R(r, '#b8bec8'));
+  (d.hazards || []).forEach((r) => R(r, '#e0344f'));
+  (d.doors || []).forEach((r) => R(r, '#f2b42a'));
+  ctx.strokeStyle = '#b8bec8';
+  ctx.lineWidth = Math.max(1.5, 22 * sc);
+  ctx.strokeRect(ox + 11 * sc, oy + 11 * sc, d.width * sc - 22 * sc, d.height * sc - 22 * sc);
+  const dot = (p, r, col) => {
+    if (!p) return;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(ox + p.x * sc, oy + p.y * sc, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  (d.switches || []).forEach((p) => dot(p, 2.5, '#fcd34d'));
+  (d.hunters || []).forEach((p) => dot(p, 3, '#ff4d6a'));
+  (d.stalkers || []).forEach((p) => dot(p, 3, '#fb923c'));
+  dot(d.spawn, 3.5, '#ffffff');
+  dot(d.exit, 4, '#4ade80');
+}
+
+function formatAgo(iso) {
+  const sec = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (sec < 60) return 'az önce';
+  if (sec < 3600) return `${Math.floor(sec / 60)} dk önce`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} sa önce`;
+  if (sec < 86400 * 30) return `${Math.floor(sec / 86400)} gün önce`;
+  return new Date(iso).toLocaleDateString('tr-TR');
+}
+
+// ---- Paylaşma penceresi ----
+const shareTitle = document.getElementById('shareTitle');
+const shareAuthor = document.getElementById('shareAuthor');
+const shareStatus = document.getElementById('shareStatus');
+const shareSubmit = document.getElementById('shareSubmit');
+let sharePublishedId = null;
+
+function openShareModal() {
+  if (!isEditorVerified()) {
+    showEditorToast('Paylaşmak için önce ▶ TEST ET ile haritayı kendin bitir.');
+    return;
+  }
+  const v = editor.validate();
+  if (!v.ok) {
+    showEditorToast(`Paylaşılamaz: ${v.message}`);
+    return;
+  }
+  sharePublishedId = null;
+  shareTitle.value = (edNameInput.value.trim() || editor.level.name || '').slice(0, 26);
+  shareAuthor.value = getNickname();
+  shareStatus.textContent = '';
+  shareStatus.className = 'share-status';
+  shareSubmit.disabled = false;
+  shareSubmit.textContent = 'YAYINLA';
+  document.getElementById('shareVerified').textContent = `✓ Sen bitirdin: ${formatTime(editor.level.verified.ms / 1000)}`;
+  drawMapThumb(document.getElementById('shareThumb'), mapDataForUpload(editor.level));
+  showOverlay(shareModal);
+  setTimeout(() => shareTitle.focus(), 50);
+}
+
+function closeShareModal() {
+  shareModal.classList.remove('visible');
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+
+edBtnShare.addEventListener('click', openShareModal);
+// Çizim, silme, geri alma vb. her editör etkileşiminden sonra PAYLAŞ durumunu güncelle
+['pointerup', 'mouseup', 'touchend', 'keyup', 'click', 'change'].forEach((evt) =>
+  editorUi.addEventListener(evt, () => setTimeout(refreshShareState, 0))
+);
+canvas.addEventListener('pointerup', () => editor.active && setTimeout(refreshShareState, 0));
+window.addEventListener('keyup', () => editor.active && setTimeout(refreshShareState, 0));
+document.getElementById('btnCloseShare').addEventListener('click', closeShareModal);
+
+document.getElementById('shareForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (sharePublishedId) {
+    // Yayınlandıktan sonra düğme "Topluluğa git" olur
+    goToMenu();
+    openCommunity('new');
+    return;
+  }
+  const title = shareTitle.value.trim().toLocaleUpperCase('tr-TR');
+  const author = shareAuthor.value.trim();
+  if (title.length < 3) {
+    shareStatus.textContent = 'Harita adı en az 3 karakter olmalı.';
+    shareStatus.className = 'share-status err';
+    return;
+  }
+  if (author.length < 2) {
+    shareStatus.textContent = 'Takma ad en az 2 karakter olmalı.';
+    shareStatus.className = 'share-status err';
+    return;
+  }
+  if (!isEditorVerified()) {
+    shareStatus.textContent = 'Harita değişmiş; önce tekrar TEST ET ile bitir.';
+    shareStatus.className = 'share-status err';
+    return;
+  }
+  shareSubmit.disabled = true;
+  shareSubmit.textContent = 'YAYINLANIYOR…';
+  shareStatus.textContent = '';
+  try {
+    if (!getNickname()) setNickname(author);
+    const id = await publishMap({
+      author,
+      title,
+      data: mapDataForUpload(editor.level),
+      verifyMs: editor.level.verified.ms,
+    });
+    sharePublishedId = id;
+    // Yerel olarak da sakla
+    editor.level.name = title;
+    editor.level.publishedId = id;
+    const snapshot = JSON.parse(JSON.stringify(editor.level));
+    const existingIdx = save.customLevels.findIndex((c) => c.id === snapshot.id);
+    if (existingIdx !== -1) save.customLevels[existingIdx] = snapshot;
+    else save.customLevels.push(snapshot);
+    writeSave(save);
+    refreshEditorLoadDropdown();
+    edNameInput.value = title;
+    shareStatus.textContent = `🎉 Yayınlandı! "${title}" artık Topluluk Haritaları'nda.`;
+    shareStatus.className = 'share-status ok';
+    shareSubmit.disabled = false;
+    shareSubmit.textContent = 'TOPLULUĞA GİT →';
+  } catch (err) {
+    shareSubmit.disabled = false;
+    shareSubmit.textContent = 'YAYINLA';
+    shareStatus.textContent = `Yayınlanamadı: ${err && err.message ? err.message : 'bağlantı hatası'}`;
+    shareStatus.className = 'share-status err';
+  }
+});
+
+// ---- Topluluk ekranı ----
+const cmGrid = document.getElementById('cmGrid');
+const cmEmpty = document.getElementById('cmEmpty');
+const cmStatus = document.getElementById('cmStatus');
+const cmMore = document.getElementById('cmMore');
+const CM_PAGE = 12;
+const cm = { tab: 'new', offset: 0, token: 0, done: false };
+
+function cmBadges(row) {
+  const parts = [];
+  if (row.hunters) parts.push(`<span title="Avcı">🔴 ${row.hunters}</span>`);
+  if (row.stalkers) parts.push(`<span title="Stalker">🟠 ${row.stalkers}</span>`);
+  if (row.has_doors) parts.push('<span title="Kapı-düğme bulmacası">🚪</span>');
+  return parts.join('');
+}
+
+function renderCommunityCards(rows, append) {
+  if (!append) cmGrid.innerHTML = '';
+  rows.forEach((row) => {
+    const card = document.createElement('button');
+    card.className = 'cm-card';
+    card.type = 'button';
+    card.innerHTML = `
+      <canvas class="cm-thumb" width="320" height="200"></canvas>
+      <div class="cm-card-body">
+        <div class="cm-card-title">${escapeHtml(row.title)}</div>
+        <div class="cm-card-author">${escapeHtml(row.author)} • ${formatAgo(row.created_at)}</div>
+        <div class="cm-card-meta">
+          <span>👍 ${row.likes}</span><span>▶ ${row.plays}</span>${cmBadges(row)}
+        </div>
+      </div>`;
+    drawMapThumb(card.querySelector('canvas'), row.data);
+    card.addEventListener('click', () => startCommunityMap(row));
+    cmGrid.appendChild(card);
+  });
+}
+
+function renderMyMaps(rows) {
+  cmGrid.innerHTML = '';
+  rows.forEach((row) => {
+    const item = document.createElement('div');
+    item.className = `cm-mine ${row.hidden ? 'is-hidden' : ''}`;
+    item.innerHTML = `
+      <div class="cm-mine-info">
+        <div class="cm-card-title">${escapeHtml(row.title)}</div>
+        <div class="cm-card-meta"><span>👍 ${row.likes}</span><span>▶ ${row.plays}</span><span>${formatAgo(row.created_at)}</span>
+        ${row.hidden ? '<span class="cm-hidden-tag">Bildirimler nedeniyle gizlendi</span>' : ''}</div>
+      </div>
+      <div class="cm-mine-btns">
+        ${row.hidden ? '' : '<button class="cm-mini-btn" data-act="play">▶ Oyna</button>'}
+        <button class="cm-mini-btn danger" data-act="del">🗑 Sil</button>
+      </div>`;
+    item.querySelector('[data-act="play"]')?.addEventListener('click', async () => {
+      cmStatus.textContent = 'Yükleniyor…';
+      try {
+        const full = await getMap(row.id);
+        if (full) startCommunityMap(full);
+        else cmStatus.textContent = 'Harita bulunamadı.';
+      } catch {
+        cmStatus.textContent = 'Bağlanılamadı.';
+      }
+    });
+    const del = item.querySelector('[data-act="del"]');
+    del.addEventListener('click', async () => {
+      if (!del.classList.contains('confirm')) {
+        del.classList.add('confirm');
+        del.textContent = 'Emin misin? Sil';
+        setTimeout(() => {
+          del.classList.remove('confirm');
+          del.textContent = '🗑 Sil';
+        }, 3500);
+        return;
+      }
+      del.disabled = true;
+      try {
+        await deleteMyMap(row.id);
+        item.remove();
+        if (!cmGrid.children.length) showCmEmpty('mine');
+      } catch (err) {
+        del.disabled = false;
+        cmStatus.textContent = `Silinemedi: ${err?.message || 'bağlantı hatası'}`;
+      }
+    });
+    cmGrid.appendChild(item);
+  });
+}
+
+function showCmEmpty(tab) {
+  cmEmpty.classList.remove('hidden');
+  document.getElementById('cmEmptyTitle').textContent = tab === 'mine' ? 'Henüz harita paylaşmadın' : 'Henüz harita yok';
+  document.getElementById('cmEmptySub').textContent =
+    "Bölüm Editörü'nde bir harita yap, ▶ TEST ET ile bitir ve 🌍 PAYLAŞ'a bas.";
+}
+
+async function loadCommunity(append = false) {
+  const token = ++cm.token;
+  if (!append) {
+    cm.offset = 0;
+    cm.done = false;
+    cmGrid.innerHTML = '';
+  }
+  cmEmpty.classList.add('hidden');
+  cmMore.classList.add('hidden');
+  cmStatus.textContent = 'Yükleniyor…';
+  cmGrid.classList.toggle('cm-list-mode', cm.tab === 'mine');
+  try {
+    if (cm.tab === 'mine') {
+      const rows = await myMaps();
+      if (token !== cm.token) return;
+      cmStatus.textContent = '';
+      if (!rows || !rows.length) showCmEmpty('mine');
+      else renderMyMaps(rows);
+      return;
+    }
+    const rows = await listMaps(cm.tab, cm.offset, CM_PAGE);
+    if (token !== cm.token) return;
+    cmStatus.textContent = '';
+    if (!append && (!rows || rows.length === 0)) {
+      showCmEmpty(cm.tab);
+      return;
+    }
+    renderCommunityCards(rows, append);
+    cm.offset += rows.length;
+    cm.done = rows.length < CM_PAGE;
+    cmMore.classList.toggle('hidden', cm.done);
+  } catch {
+    if (token === cm.token) cmStatus.textContent = 'Topluluğa bağlanılamadı. İnternet bağlantını kontrol et.';
+  }
+}
+
+function openCommunity(tab = cm.tab) {
+  audio.init();
+  cm.tab = tab;
+  document.querySelectorAll('[data-cm]').forEach((b) => b.classList.toggle('active', b.dataset.cm === tab));
+  showOverlay(communityModal);
+  loadCommunity(false);
+}
+
+document.querySelectorAll('[data-cm]').forEach((b) =>
+  b.addEventListener('click', () => {
+    cm.tab = b.dataset.cm;
+    document.querySelectorAll('[data-cm]').forEach((x) => x.classList.toggle('active', x === b));
+    loadCommunity(false);
+  })
+);
+cmMore.addEventListener('click', () => loadCommunity(true));
+document.getElementById('btnCommunity').addEventListener('click', () => openCommunity());
+document.getElementById('btnCloseCommunity').addEventListener('click', () => showOverlay(menuOverlay));
+
+function startCommunityMap(row) {
+  const title = String(row.title || 'TOPLULUK HARİTASI').toLocaleUpperCase('tr-TR');
+  const lvl = buildPlayableLevel({
+    ...row.data,
+    id: `map-${row.id}`,
+    code: 'TOPLULUK',
+    name: title,
+    subtitle: `Tasarlayan: ${row.author}`,
+  });
+  lvl.name = title;
+  lvl.communityId = row.id;
+  lvl.communityAuthor = row.author;
+  lvl.hintMobile = `Tasarlayan: ${row.author}`;
+  registerPlay(row.id).catch(() => {});
+  startCustomLevel(lvl, false);
+}
+
+// ---- Bitiş ekranı: beğen / bildir ----
+const cmLikeBtn = document.getElementById('cmLikeBtn');
+const cmLikeCount = document.getElementById('cmLikeCount');
+const cmReportBtn = document.getElementById('cmReportBtn');
+let cmCurrentMapId = null;
+
+async function showCommunityActions(level) {
+  cmCurrentMapId = level.communityId;
+  const box = document.getElementById('cmActions');
+  box.classList.remove('hidden');
+  document.getElementById('cmAuthor').innerHTML = `Tasarlayan: <b>${escapeHtml(level.communityAuthor || '?')}</b>`;
+  cmLikeBtn.disabled = true;
+  cmLikeBtn.classList.remove('liked');
+  cmReportBtn.disabled = false;
+  cmReportBtn.textContent = '⚑ Bildir';
+  cmReportBtn.classList.remove('confirm');
+  cmLikeCount.textContent = '…';
+  try {
+    const [st, full] = await Promise.all([mapStatus(level.communityId), getMap(level.communityId)]);
+    if (cmCurrentMapId !== level.communityId) return;
+    cmLikeCount.textContent = String(full ? full.likes : 0);
+    cmLikeBtn.classList.toggle('liked', Boolean(st && st.liked));
+    if (st && st.mine) {
+      cmLikeBtn.disabled = true;
+      cmLikeBtn.title = 'Kendi haritan';
+      cmReportBtn.disabled = true;
+    } else {
+      cmLikeBtn.disabled = false;
+      cmLikeBtn.title = st && st.liked ? 'Beğeniyi geri al' : 'Bu haritayı beğen';
+    }
+    if (st && st.reported) {
+      cmReportBtn.disabled = true;
+      cmReportBtn.textContent = '⚑ Bildirildi';
+    }
+  } catch {
+    cmLikeCount.textContent = '?';
+  }
+}
+
+cmLikeBtn.addEventListener('click', async () => {
+  if (!cmCurrentMapId) return;
+  cmLikeBtn.disabled = true;
+  try {
+    const res = await toggleLike(cmCurrentMapId);
+    cmLikeCount.textContent = String(res.likes);
+    cmLikeBtn.classList.toggle('liked', Boolean(res.liked));
+    cmLikeBtn.title = res.liked ? 'Beğeniyi geri al' : 'Bu haritayı beğen';
+  } catch (err) {
+    cmLikeBtn.title = err?.message || 'Beğenilemedi';
+  } finally {
+    cmLikeBtn.disabled = false;
+  }
+});
+
+cmReportBtn.addEventListener('click', async () => {
+  if (!cmCurrentMapId) return;
+  if (!cmReportBtn.classList.contains('confirm')) {
+    cmReportBtn.classList.add('confirm');
+    cmReportBtn.textContent = 'Uygunsuz mu? Onayla';
+    return;
+  }
+  cmReportBtn.disabled = true;
+  try {
+    await reportMap(cmCurrentMapId);
+    cmReportBtn.textContent = '⚑ Bildirildi, teşekkürler';
+  } catch (err) {
+    cmReportBtn.textContent = err?.message || 'Bildirilemedi';
+  }
+});
+
 // --- Keyboard Controls ---
 
 window.addEventListener('keydown', (e) => {
   // Editor keyboard shortcuts (do not intercept typing inside name/number inputs)
   if (editor.active) {
+    if (shareModal.classList.contains('visible')) {
+      if (e.code === 'Escape') closeShareModal();
+      return;
+    }
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
