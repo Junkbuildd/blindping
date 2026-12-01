@@ -748,59 +748,145 @@ btnLevels.addEventListener('click', () => {
 btnCloseLevels.addEventListener('click', () => showOverlay(menuOverlay));
 
 // --- Ana menü: Sıralama ekranı ---
-const rankingBoard = document.getElementById('rankingBoard');
-const rankingList = document.getElementById('rankingList');
-const rankingStatus = document.getElementById('rankingStatus');
-const rankingMine = document.getElementById('rankingMine');
-let rankingToken = 0;
+const rk = {
+  tab: 'daily',
+  chapter: 1,
+  levelId: 1,
+  token: 0,
+};
 
-function fillRankingOptions() {
-  const today = getTodayDateKey();
-  const opts = [`<option value="daily:${today}">📅 Günün labirenti (${today})</option>`];
-  CAMPAIGN_LEVELS.forEach((l) => {
-    opts.push(`<option value="lvl:${l.id}">${escapeHtml(l.code)} — ${escapeHtml(l.name)}</option>`);
+function chapterOfLevel(id) {
+  const meta = CHAPTER_META.find((m) => {
+    const [a, b] = m.range.split(/[–-]/).map(Number);
+    return id >= a && id <= b;
   });
-  const prev = rankingBoard.value;
-  rankingBoard.innerHTML = opts.join('');
-  if (prev && [...rankingBoard.options].some((o) => o.value === prev)) rankingBoard.value = prev;
+  return meta ? meta.id : 1;
+}
+
+function rkStars(n) {
+  return `<span class="rk-stars">${'★'.repeat(n)}<span class="rk-stars-off">${'★'.repeat(3 - n)}</span></span>`;
+}
+
+function renderRkPicker() {
+  const chEl = document.getElementById('rkChapters');
+  const lvEl = document.getElementById('rkLevels');
+  chEl.innerHTML = CHAPTER_META.map(
+    (m) => `<button class="rk-chip ${m.id === rk.chapter ? 'active' : ''}" data-ch="${m.id}">B${m.id}</button>`
+  ).join('');
+  const lvls = CAMPAIGN_LEVELS.filter((l) => chapterOfLevel(l.id) === rk.chapter);
+  lvEl.innerHTML = lvls
+    .map((l) => {
+      const done = save.completed[l.id];
+      return `<button class="rk-lvl ${l.id === rk.levelId ? 'active' : ''} ${done ? 'done' : ''}" data-lvl="${l.id}" title="${escapeHtml(l.name)}">${String(l.id).padStart(2, '0')}</button>`;
+    })
+    .join('');
+}
+
+function currentRkBoard() {
+  if (rk.tab === 'daily') {
+    const day = getTodayDateKey();
+    return { key: `daily:${day}`, code: 'GÜNÜN LABİRENTİ', name: day.split('-').reverse().join('.'), best: save.dailyBest[day] };
+  }
+  const lvl = CAMPAIGN_LEVELS.find((l) => l.id === rk.levelId) || CAMPAIGN_LEVELS[0];
+  return { key: `lvl:${lvl.id}`, code: lvl.code, name: lvl.name, best: save.bestTimes[lvl.id] };
 }
 
 async function loadRanking() {
-  const board = rankingBoard.value;
-  const token = ++rankingToken;
-  rankingStatus.textContent = 'Yükleniyor…';
-  rankingList.innerHTML = '';
+  const board = currentRkBoard();
+  const token = ++rk.token;
   const nick = getNickname();
-  const lvlId = board.startsWith('lvl:') ? Number(board.slice(4)) : null;
-  const myBest = board.startsWith('daily:') ? save.dailyBest[board.slice(6)] : save.bestTimes[lvlId];
-  rankingMine.textContent = myBest ? `Senin bu cihazdaki en iyi süren: ${formatTime(myBest)}${nick ? ` (${nick})` : ''}` : '';
+  const podium = document.getElementById('rkPodium');
+  const list = document.getElementById('rkList');
+  const empty = document.getElementById('rkEmpty');
+  const status = document.getElementById('rkStatus');
+  const mine = document.getElementById('rkMine');
+
+  document.getElementById('rkBoardCode').textContent = board.code;
+  document.getElementById('rkBoardName').textContent = board.name;
+  podium.innerHTML = '';
+  list.innerHTML = '';
+  empty.classList.add('hidden');
+  status.textContent = 'Yükleniyor…';
+
+  if (board.best) {
+    mine.classList.remove('hidden');
+    mine.innerHTML = `<span>Senin en iyin${nick ? ` · <b>${escapeHtml(nick)}</b>` : ''}</span><strong>${formatTime(board.best)}</strong>`;
+  } else {
+    mine.classList.add('hidden');
+  }
+
   try {
-    const rows = await fetchTop(board, 10);
-    if (token !== rankingToken) return;
-    rankingStatus.textContent = '';
+    const rows = await fetchTop(board.key, 10);
+    if (token !== rk.token) return;
+    status.textContent = '';
     if (!rows || rows.length === 0) {
-      rankingList.innerHTML = '<li class="lb-empty">Henüz skor yok — bu sektörü bitiren ilk kişi sen ol!</li>';
+      empty.classList.remove('hidden');
       return;
     }
-    rankingList.innerHTML = rows
-      .map((r, i) => {
-        const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1);
-        const mine = nick && r.nickname === nick;
-        return `<li class="${mine ? 'lb-me' : ''}"><span class="lb-pos">${medal}</span><span class="lb-name">${escapeHtml(r.nickname)}</span><span class="lb-stars">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</span><span class="lb-time">${formatTime(r.time_ms / 1000)}</span></li>`;
+    const isMe = (r) => nick && r.nickname === nick;
+    // Kürsü: 2. — 1. — 3.
+    const order = [1, 0, 2].filter((i) => rows[i]);
+    podium.innerHTML = order
+      .map((i) => {
+        const r = rows[i];
+        const medal = ['🥇', '🥈', '🥉'][i];
+        return `<div class="rk-pod rk-pod-${i + 1} ${isMe(r) ? 'me' : ''}">
+          <div class="rk-medal">${medal}</div>
+          <div class="rk-pod-name">${escapeHtml(r.nickname)}</div>
+          ${rkStars(r.stars)}
+          <div class="rk-pod-time">${formatTime(r.time_ms / 1000)}</div>
+          <div class="rk-pod-base">${i + 1}</div>
+        </div>`;
       })
       .join('');
+    list.innerHTML = rows
+      .slice(3)
+      .map(
+        (r, k) => `<li class="${isMe(r) ? 'me' : ''}"><span class="rk-pos">${k + 4}</span><span class="rk-player">${escapeHtml(r.nickname)}</span>${rkStars(r.stars)}<span class="rk-time">${formatTime(r.time_ms / 1000)}</span></li>`
+      )
+      .join('');
   } catch {
-    if (token === rankingToken) rankingStatus.textContent = 'Sıralamaya bağlanılamadı. İnternet bağlantını kontrol et.';
+    if (token === rk.token) status.textContent = 'Sıralamaya bağlanılamadı. İnternet bağlantını kontrol et.';
   }
 }
 
-document.getElementById('btnRanking').addEventListener('click', () => {
-  audio.init();
-  fillRankingOptions();
-  showOverlay(rankingModal);
+function setRkTab(tab) {
+  rk.tab = tab;
+  document.querySelectorAll('.rk-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.getElementById('rkPicker').classList.toggle('hidden', tab !== 'levels');
+  if (tab === 'levels') renderRkPicker();
+  loadRanking();
+}
+
+document.querySelectorAll('.rk-tab').forEach((b) => b.addEventListener('click', () => setRkTab(b.dataset.tab)));
+document.getElementById('rkChapters').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-ch]');
+  if (!btn) return;
+  rk.chapter = Number(btn.dataset.ch);
+  const first = CAMPAIGN_LEVELS.find((l) => chapterOfLevel(l.id) === rk.chapter);
+  if (first) rk.levelId = first.id;
+  renderRkPicker();
   loadRanking();
 });
-rankingBoard.addEventListener('change', loadRanking);
+document.getElementById('rkLevels').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-lvl]');
+  if (!btn) return;
+  rk.levelId = Number(btn.dataset.lvl);
+  renderRkPicker();
+  loadRanking();
+});
+
+document.getElementById('btnRanking').addEventListener('click', () => {
+  audio.init();
+  // Bölümler sekmesi son oynanan bölümden açılsın
+  const cur = CAMPAIGN_LEVELS[currentLevelIndex];
+  if (cur) {
+    rk.levelId = cur.id;
+    rk.chapter = chapterOfLevel(cur.id);
+  }
+  showOverlay(rankingModal);
+  setRkTab(rk.tab);
+});
 document.getElementById('btnCloseRanking').addEventListener('click', () => showOverlay(menuOverlay));
 btnLevelsPro.addEventListener('click', () => {
   if (save.unlockedPro) startDailyRun();

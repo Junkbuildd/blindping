@@ -110,19 +110,39 @@
   <!-- ONLINE LEADERBOARD MODAL -->
   <section id="rankingModal" class="overlay">
     <div class="modal-card modal-ranking">
-      <div class="modal-header">
+      <div class="rk-header">
         <div>
-          <p class="modal-eyebrow">ÖNCE YILDIZ • SONRA SÜRE</p>
-          <h2>🏆 Sıralama</h2>
+          <h2 class="rk-title">🏆 Sıralama</h2>
+          <p class="rk-sub">Önce yıldız, sonra süre</p>
         </div>
         <button id="btnCloseRanking" class="icon-btn" aria-label="Kapat">✕</button>
       </div>
-      <div class="ranking-controls">
-        <select id="rankingBoard" aria-label="Sıralama tablosu"></select>
+
+      <div class="rk-tabs" role="tablist">
+        <button class="rk-tab active" data-tab="daily" role="tab">📅 Günün Labirenti</button>
+        <button class="rk-tab" data-tab="levels" role="tab">🗺️ Bölümler</button>
       </div>
-      <p id="rankingStatus" class="muted-small ranking-status"></p>
-      <ol id="rankingList" class="lb-list ranking-list"></ol>
-      <p id="rankingMine" class="muted-small ranking-mine"></p>
+
+      <div id="rkPicker" class="rk-picker hidden">
+        <div id="rkChapters" class="rk-chapters"></div>
+        <div id="rkLevels" class="rk-levels"></div>
+      </div>
+
+      <div class="rk-board-title">
+        <span id="rkBoardCode" class="rk-code"></span>
+        <span id="rkBoardName" class="rk-name"></span>
+      </div>
+
+      <div id="rkPodium" class="rk-podium"></div>
+      <ol id="rkList" class="rk-list"></ol>
+      <div id="rkEmpty" class="rk-empty hidden">
+        <div class="rk-empty-icon">🌑</div>
+        <strong>Henüz kimse kaçamadı</strong>
+        <span>Bu tabloya ilk adını yazdıran sen ol.</span>
+      </div>
+      <p id="rkStatus" class="rk-status"></p>
+
+      <div id="rkMine" class="rk-mine hidden"></div>
     </div>
   </section>
 
@@ -365,6 +385,6 @@
     <div id="edToast" class="ed-toast hidden">Kaydedildi!</div>
   </div>
 
-  <script type="module" src="./src/main.js?v=33"></script>
+  <script type="module" src="./src/main.js?v=34"></script>
 </body>
 </html>
