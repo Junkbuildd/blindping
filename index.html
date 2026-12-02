@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>BLINDPING — Karanlıkta Yankıyla Hayatta Kal</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=38" />
 </head>
 <body>
   <canvas id="gameCanvas" aria-label="BlindPing oyun alanı"></canvas>
@@ -16,9 +16,12 @@
   <!-- MAIN MENU OVERLAY -->
   <section id="menuOverlay" class="overlay visible">
     <div class="menu-card">
-      <div class="brand-badge">
-        <span class="pulse-dot"></span>
-        <span>EKOLOKASYON GERİLİM</span>
+      <div class="menu-topline">
+        <div class="brand-badge">
+          <span class="pulse-dot"></span>
+          <span>EKOLOKASYON GERİLİM</span>
+        </div>
+        <button id="btnPlayerName" class="player-chip" type="button" title="Sıralamadaki adını değiştir">👤 <span id="playerNameLabel">—</span> ✎</button>
       </div>
 
       <h1 class="game-title">BLIND<span>PING</span></h1>
@@ -107,6 +110,23 @@
         </div>
         <button id="btnLevelsPro" class="btn btn-amber-sm">İNCELE</button>
       </div>
+    </div>
+  </section>
+
+  <!-- PLAYER NAME MODAL (ilk açılış + ad değiştirme) -->
+  <section id="nameModal" class="overlay">
+    <div class="modal-card modal-name">
+      <div class="name-icon">🎧</div>
+      <h2 id="nameModalTitle" class="name-title">Sıralamada görünecek adın?</h2>
+      <p id="nameModalSub" class="name-sub">Bitirdiğin her bölüm bu adla sıralamaya girer. Sonra menüden değiştirebilirsin.</p>
+      <form id="nameForm" class="name-form" autocomplete="off">
+        <div class="name-input-row">
+          <input id="nameInput" maxlength="16" aria-label="Takma ad" />
+          <button id="nameDice" type="button" class="name-dice" title="Başka bir öneri">🎲</button>
+        </div>
+        <p id="nameStatus" class="name-status"></p>
+        <button id="nameSubmit" type="submit" class="btn btn-primary">BAŞLA →</button>
+      </form>
     </div>
   </section>
 
@@ -449,6 +469,6 @@
     <div id="edToast" class="ed-toast hidden">Kaydedildi!</div>
   </div>
 
-  <script type="module" src="./src/main.js?v=37"></script>
+  <script type="module" src="./src/main.js?v=38"></script>
 </body>
 </html>

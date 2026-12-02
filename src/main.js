@@ -2,18 +2,19 @@
  * BlindPing — Main App Controller, Input Wiring, Persistence & App Store Unlock Flow
  */
 
-import { SoundEngine, FOOTSTEP_PRESETS } from './audio.js';
-import { BlindPingEngine } from './engine.js';
-import { CAMPAIGN_LEVELS, CHAPTER_META } from './levels.js';
-import { generateDailyLevel, getTodayDateKey } from './daily.js';
-import { LevelEditor, createBlankEditorLevel, buildPlayableLevel } from './editor.js';
-import { getParTime } from './par.js';
+import { SoundEngine, FOOTSTEP_PRESETS } from './audio.js?v=38';
+import { BlindPingEngine } from './engine.js?v=38';
+import { CAMPAIGN_LEVELS, CHAPTER_META } from './levels.js?v=38';
+import { generateDailyLevel, getTodayDateKey } from './daily.js?v=38';
+import { LevelEditor, createBlankEditorLevel, buildPlayableLevel } from './editor.js?v=38';
+import { getParTime } from './par.js?v=38';
 import {
   boardKeyFor,
   fetchTop,
   submitScore,
   getNickname,
   setNickname,
+  renamePlayer,
   listMaps,
   getMap,
   publishMap,
@@ -25,7 +26,7 @@ import {
   mapStatus,
   mapFingerprint,
   mapDataForUpload,
-} from './leaderboard.js';
+} from './leaderboard.js?v=38';
 
 const STORAGE_KEY = 'blindping_save_v1';
 
@@ -105,7 +106,12 @@ function renderLbList(rows, myName, myRank) {
 async function runLeaderboard(board, result, token) {
   const status = document.getElementById('lbStatus');
   const nickForm = document.getElementById('lbNickForm');
-  const nick = getNickname();
+  let nick = getNickname();
+  if (nick.length < 2) {
+    // Güvenlik ağı: ad hiç seçilmediyse otomatik bir ad ver, skor kaybolmasın
+    nick = setNickname(suggestNickname());
+    refreshPlayerChip();
+  }
   if (nick.length < 2) {
     lbPending = { board, result, token };
     nickForm.classList.remove('hidden');
@@ -130,7 +136,15 @@ async function runLeaderboard(board, result, token) {
       : '';
     renderLbList(rows, nick, rank);
   } catch (err) {
-    if (token === lbToken) status.textContent = `Sıralamaya gönderilemedi${err && err.message ? `: ${err.message}` : ''}`;
+    if (token !== lbToken) return;
+    const msg = err && err.message ? err.message : '';
+    status.textContent = `Sıralamaya gönderilemedi${msg ? `: ${msg}` : ''}`;
+    if (/takma ad/i.test(msg)) {
+      // Ad reddedildi (ör. uygunsuz kelime): adı değiştirip tekrar gönderebilsin
+      lbPending = { board, result, token };
+      nickForm.classList.remove('hidden');
+      document.getElementById('lbNickInput').value = '';
+    }
   }
 }
 
@@ -162,6 +176,7 @@ document.getElementById('lbNickForm')?.addEventListener('submit', (e) => {
     document.getElementById('lbStatus').textContent = 'Takma ad en az 2 karakter olmalı';
     return;
   }
+  refreshPlayerChip();
   input.blur();
   if (lbPending && lbPending.token === lbToken) {
     runLeaderboard(lbPending.board, lbPending.result, lbToken);
@@ -194,6 +209,7 @@ const btnLevels = document.getElementById('btnLevels');
 const rankingModal = document.getElementById('rankingModal');
 const communityModal = document.getElementById('communityModal');
 const shareModal = document.getElementById('shareModal');
+const nameModal = document.getElementById('nameModal');
 const btnDaily = document.getElementById('btnDaily');
 const btnOpenEditor = document.getElementById('btnOpenEditor');
 const dailyLockIcon = document.getElementById('dailyLockIcon');
@@ -343,14 +359,14 @@ let joystickTouchId = null;
 let forceTouchUI = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
 function showOverlay(el) {
-  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal, communityModal, shareModal].forEach((o) => {
+  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal, communityModal, shareModal, nameModal].forEach((o) => {
     if (o && o !== el) o.classList.remove('visible');
   });
   if (el) el.classList.add('visible');
 }
 
 function hideAllOverlays() {
-  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal, communityModal, shareModal].forEach((o) => o && o.classList.remove('visible'));
+  [menuOverlay, levelsModal, unlockModal, clearModal, rankingModal, communityModal, shareModal, nameModal].forEach((o) => o && o.classList.remove('visible'));
 }
 
 function updateTouchVisibility(inGame) {
@@ -1657,6 +1673,82 @@ cmReportBtn.addEventListener('click', async () => {
   }
 });
 
+// ================= OYUNCU ADI (ilk açılış penceresi) =================
+const NAME_WORDS = ['Gölge', 'Yankı', 'Sessiz', 'Fısıltı', 'Baykuş', 'Yarasa', 'Sonar', 'Hayalet', 'Karanlık', 'Kedi', 'Tilki', 'Kurt', 'Sis', 'Gece'];
+
+function suggestNickname() {
+  const w = NAME_WORDS[Math.floor(Math.random() * NAME_WORDS.length)];
+  const n = String(Math.floor(1000 + Math.random() * 9000));
+  return `${w}-${n}`;
+}
+
+const nameInput = document.getElementById('nameInput');
+const nameStatus = document.getElementById('nameStatus');
+const nameSubmit = document.getElementById('nameSubmit');
+let nameModalReturn = null;
+
+function refreshPlayerChip() {
+  const label = document.getElementById('playerNameLabel');
+  if (label) label.textContent = getNickname() || 'Adını seç';
+}
+
+function openNameModal(isFirst) {
+  const current = getNickname();
+  document.getElementById('nameModalTitle').textContent = isFirst ? 'Sıralamada görünecek adın?' : 'Adını değiştir';
+  document.getElementById('nameModalSub').textContent = isFirst
+    ? 'Bitirdiğin her bölüm bu adla sıralamaya girer. Sonra menüden değiştirebilirsin.'
+    : 'Eski skorların da yeni adınla görünür.';
+  nameSubmit.textContent = isFirst ? 'BAŞLA →' : 'KAYDET';
+  nameInput.value = current || suggestNickname();
+  nameStatus.textContent = '';
+  nameStatus.className = 'name-status';
+  nameSubmit.disabled = false;
+  nameModalReturn = isFirst ? 'first' : 'menu';
+  showOverlay(nameModal);
+  setTimeout(() => {
+    nameInput.focus();
+    nameInput.select();
+  }, 60);
+}
+
+document.getElementById('nameDice').addEventListener('click', () => {
+  nameInput.value = suggestNickname();
+  nameStatus.textContent = '';
+  nameInput.focus();
+});
+
+document.getElementById('nameForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  audio.init();
+  let name = nameInput.value.trim();
+  if (name.length < 2) name = suggestNickname();
+  const prev = getNickname();
+  nameSubmit.disabled = true;
+  try {
+    // Sunucuda filtreden geçir; eski skorlar varsa yeni adla güncellenir
+    name = (await renamePlayer(name)) || name;
+  } catch (err) {
+    const msg = err && err.message ? err.message : '';
+    if (/takma ad/i.test(msg)) {
+      nameStatus.textContent = msg;
+      nameStatus.className = 'name-status err';
+      nameSubmit.disabled = false;
+      return;
+    }
+    // Bağlantı yoksa yine de yerelde kaydet, skor gönderilirken sunucu kontrol eder
+  }
+  setNickname(name);
+  refreshPlayerChip();
+  nameInput.blur();
+  nameSubmit.disabled = false;
+  if (nameModalReturn === 'menu' && prev && prev !== name) {
+    nameStatus.textContent = '';
+  }
+  showOverlay(menuOverlay);
+});
+
+document.getElementById('btnPlayerName').addEventListener('click', () => openNameModal(false));
+
 // --- Keyboard Controls ---
 
 window.addEventListener('keydown', (e) => {
@@ -1902,5 +1994,7 @@ window.addEventListener('resize', () => {
 
 initSoundPicker();
 refreshMenuUI();
+refreshPlayerChip();
 engine.enterMenu();
 engine.start();
+if (getNickname().length < 2) openNameModal(true);

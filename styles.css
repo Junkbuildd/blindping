@@ -1607,3 +1607,31 @@ body {
 }
 
 #shareTitle { text-transform: uppercase; }
+
+/* Oyuncu adı */
+.menu-topline { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
+.player-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); color: #cbd5e1;
+  font: 600 12px var(--font-mono); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.player-chip:hover { border-color: var(--border-strong); color: #fff; }
+.modal-name { width: min(400px, calc(100vw - 24px)); text-align: center; padding: 26px 22px 22px; }
+.name-icon { font-size: 34px; margin-bottom: 6px; }
+.name-title { margin: 0 0 6px; font-size: 22px; }
+.name-sub { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.name-form { display: flex; flex-direction: column; gap: 10px; }
+.name-input-row { display: flex; gap: 8px; }
+.name-input-row input {
+  flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; text-align: center;
+  background: rgba(0, 0, 0, 0.45); color: #fff; border: 1px solid var(--border-strong);
+  font: 700 17px var(--font-mono);
+}
+.name-input-row input:focus { outline: none; border-color: rgba(74, 222, 128, 0.6); }
+.name-dice {
+  width: 50px; border-radius: 12px; cursor: pointer; font-size: 20px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border);
+}
+.name-status { margin: 0; font-size: 12px; min-height: 0; }
+.name-status:empty { display: none; }
+.name-status.err { color: #fca5a5; }

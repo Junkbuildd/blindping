@@ -96,6 +96,14 @@ async function request(path, options = {}) {
   }
 }
 
+/** Oyuncunun adını sunucuda değiştirir (eski skorları da günceller). Temizlenmiş adı döndürür. */
+export async function renamePlayer(name) {
+  return request('rpc/rename_player', {
+    method: 'POST',
+    body: JSON.stringify({ p_client_id: getClientId(), p_nickname: name }),
+  });
+}
+
 /** İlk N skor */
 export async function fetchTop(board, limit = 10) {
   const q = new URLSearchParams({
